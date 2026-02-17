@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+
+<head>
+  <meta charset="UTF-8">
+  <title>Desafio da Fazenda</title>
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: #8BC34A;
+      font-family: Arial;
+    }
+
+    canvas {
+      display: block;
+    }
+  </style>
+</head>
+
+<body>
+  <canvas id="game"></canvas>
+
+  <script>
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    let state = "menu";
+    let level = 1;
+    let lives = 3;
+    let scoreLevel = 0;
+    let usedAnimals = [];
+    let current = null;
+    let options = [];
+    let selectedSyllables = [];
+    let waiting = false;
+
+    const animals = [
+      { emoji: "🐄", word: "VACA", syll: ["VA", "CA"] },
+      { emoji: "🐎", word: "CAVALO", syll: ["CA", "VA", "LO"] },
+      { emoji: "🐔", word: "GALINHA", syll: ["GA", "LI", "NHA"] },
+      { emoji: "🐖", word: "PORCO", syll: ["POR", "CO"] },
+      { emoji: "🐑", word: "OVELHA", syll: ["O", "VE", "LHA"] },
+      { emoji: "🐓", word: "GALO", syll: ["GA", "LO"] },
+      { emoji: "🐐", word: "CABRA", syll: ["CA", "BRA"] },
+      { emoji: "🦆", word: "PATO", syll: ["PA", "TO"] },
+      { emoji: "🐕", word: "CACHORRO", syll: ["CA", "CHO", "RRO"] },
+      { emoji: "🐈", word: "GATO", syll: ["GA", "TO"] }
+    ];
+
+    function speak(text) {
+      let u = new SpeechSynthesisUtterance(text);
+      u.lang = "pt-BR";
+      speechSynthesis.speak(u);
+    }
+
+    function bg() {
+      ctx.fillStyle = "#8BC34A";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+
+    function newAnimal() {
+      let available = animals.filter(a => !usedAnimals.includes(a.word));
+      if (available.length === 0) return;
+      current = available[Math.floor(Math.random() * available.length)];
+      options = [];
+      selectedSyllables = [];
+      generateOptions();
+    }
+
+    function generateOptions() {
+      if (level === 1) {
+        let correct = current.word[0];
+        let letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+        let wrong1 = letters[Math.floor(Math.random() * 26)];
+        let wrong2 = letters[Math.floor(Math.random() * 26)];
+        while (wrong1 === correct) wrong1 = letters[Math.floor(Math.random() * 26)];
+        while (wrong2 === correct || wrong2 === wrong1) wrong2 = letters[Math.floor(Math.random() * 26)];
+        options = [correct, wrong1, wrong2].sort(() => Math.random() - 0.5);
+      }
+
+      if (level === 2) {
+        let correct = current.syll[0];
+        options = [correct, "BA", "LA"].sort(() => Math.random() - 0.5);
+      }
+
+      if (level === 3) {
+        let correct = current.syll[current.syll.length - 1];
+        options = [correct, "TO", "RA"].sort(() => Math.random() - 0.5);
+      }
+
+      if (level === 4) {
+        options = [...current.syll].sort(() => Math.random() - 0.5);
+      }
+
+      if (level === 5) {
+        options = [current.word, "BOLA", "CASA"].sort(() => Math.random() - 0.5);
+      }
+    }
+
+    function nextLevel() {
+      scoreLevel = 0;
+      usedAnimals = [];
+      level++;
+      if (level === 2 || level === 4) lives++;
+      newAnimal();
+    }
+
+    function checkProgress() {
+      if (level === 1 && scoreLevel === 8) nextLevel();
+      if (level === 2 && scoreLevel === 8) nextLevel();
+      if (level === 3 && scoreLevel === 9) nextLevel();
+      if (level === 4 && scoreLevel === 9) nextLevel();
+      if (level === 5 && scoreLevel === 10) state = "victory";
+    }
+
+    function drawMenu() {
+      bg();
+      ctx.fillStyle = "#fff";
+      ctx.font = "50px Arial";
+      ctx.fillText("🐮 Desafio da Fazenda 🐷", canvas.width / 2 - 300, 150);
+      ctx.fillRect(canvas.width / 2 - 150, 300, 300, 70);
+      ctx.fillStyle = "#000";
+      ctx.font = "30px Arial";
+      ctx.fillText("Começar", canvas.width / 2 - 70, 345);
+    }
+
+    function drawGame() {
+      bg();
+      ctx.fillStyle = "#fff";
+      ctx.font = "22px Arial";
+      ctx.fillText("Nível: " + level, 20, 30);
+      ctx.fillText("Vidas: " + "❤️".repeat(lives), 20, 60);
+      ctx.fillText("Acertos: " + scoreLevel, 20, 90);
+
+      ctx.font = "100px Arial";
+      ctx.fillText(current.emoji, canvas.width / 2 - 50, 200);
+
+      ctx.font = "28px Arial";
+
+      if (level === 4) {
+        ctx.fillText("Forme a palavra:", canvas.width / 2 - 120, 250);
+
+        options.forEach((opt, i) => {
+          ctx.fillStyle = "#2196F3";
+          ctx.fillRect(200 + i * 120, 300, 100, 60);
+          ctx.fillStyle = "#fff";
+          ctx.fillText(opt, 230 + i * 120, 340);
+        });
+
+        ctx.font = "40px Arial";
+        ctx.fillStyle = "#fff";
+        ctx.fillText(selectedSyllables.join(""), canvas.width / 2 - 120, 420);
+        return;
+      }
+
+      if (level === 5) {
+        ctx.fillText("Chefão: Nome do animal", canvas.width / 2 - 170, 250);
+
+        options.forEach((opt, i) => {
+          ctx.fillStyle = "#FF9800";
+          ctx.fillRect(canvas.width / 2 - 200, 300 + i * 90, 400, 70);
+          ctx.fillStyle = "#fff";
+          ctx.font = "32px Arial";
+          ctx.fillText(opt, canvas.width / 2 - ctx.measureText(opt).width / 2, 345 + i * 90);
+        });
+        return;
+      }
+
+      options.forEach((opt, i) => {
+        ctx.fillStyle = "#FF9800";
+        ctx.fillRect(canvas.width / 2 - 150 + i * 120, 300, 100, 70);
+        ctx.fillStyle = "#fff";
+        ctx.fillText(opt, canvas.width / 2 - 125 + i * 120, 345);
+      });
+    }
+
+    function drawVictory() {
+      bg();
+      ctx.fillStyle = "#fff";
+      ctx.font = "50px Arial";
+      ctx.fillText("🎉 Parabéns! 🎉", canvas.width / 2 - 200, 200);
+      ctx.fillText("Você venceu o Chefão!", canvas.width / 2 - 250, 260);
+    }
+
+    canvas.addEventListener("click", (e) => {
+      if (waiting) return;
+
+      let x = e.clientX, y = e.clientY;
+
+      if (state === "menu") {
+        if (x > canvas.width / 2 - 150 && x < canvas.width / 2 + 150 && y > 300 && y < 370) {
+          state = "game";
+          level = 1;
+          lives = 3;
+          scoreLevel = 0;
+          usedAnimals = [];
+          newAnimal();
+        }
+        return;
+      }
+
+      if (state === "victory") {
+        state = "menu";
+        return;
+      }
+
+      if (level === 4) {
+        options.forEach((opt, i) => {
+          if (x > 200 + i * 120 && x < 300 + i * 120 && y > 300 && y < 360) {
+            if (selectedSyllables.includes(opt)) {
+              selectedSyllables = selectedSyllables.filter(s => s !== opt);
+            } else {
+              selectedSyllables.push(opt);
+            }
+
+            if (selectedSyllables.join("") === current.word) {
+              scoreLevel++;
+              usedAnimals.push(current.word);
+              speak(current.word);
+              waiting = true;
+              setTimeout(() => {
+                waiting = false;
+                checkProgress();
+                newAnimal();
+              }, 4000);
+            }
+          }
+        });
+        return;
+      }
+
+      if (level === 5) {
+        options.forEach((opt, i) => {
+          if (x > canvas.width / 2 - 200 && x < canvas.width / 2 + 200 && y > 300 + i * 90 && y < 370 + i * 90) {
+            if (opt === current.word) {
+              scoreLevel++;
+              usedAnimals.push(current.word);
+              speak("Muito bem!");
+              checkProgress();
+              newAnimal();
+            } else {
+              lives--;
+              if (lives === 0) state = "menu";
+            }
+          }
+        });
+        return;
+      }
+
+      options.forEach((opt, i) => {
+        if (x > canvas.width / 2 - 150 + i * 120 && x < canvas.width / 2 - 50 + i * 120 && y > 300 && y < 370) {
+          let correct = false;
+          if (level === 1 && opt === current.word[0]) correct = true;
+          if (level === 2 && opt === current.syll[0]) correct = true;
+          if (level === 3 && opt === current.syll[current.syll.length - 1]) correct = true;
+
+          if (correct) {
+            scoreLevel++;
+            usedAnimals.push(current.word);
+            speak("Muito bem!");
+            checkProgress();
+            newAnimal();
+          } else {
+            lives--;
+            if (lives === 0) state = "menu";
+          }
+        }
+      });
+    });
+
+    function loop() {
+      if (state === "menu") drawMenu();
+      if (state === "game") drawGame();
+      if (state === "victory") drawVictory();
+      requestAnimationFrame(loop);
+    }
+    loop();
+  </script>
+</body>
+
+</html>
